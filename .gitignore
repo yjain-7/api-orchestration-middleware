@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Environments
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+
+# Local task tracker
+tasks/
+
+# macOS
+.DS_Store
