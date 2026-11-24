@@ -54,7 +54,7 @@ erDiagram
         UUID org_id FK
         TEXT name
         auth_type auth_type
-        JSONB spec "non-secret"
+        JSONB payload_structure "non-secret"
         BYTEA encrypted_secrets
         TEXT encryption_key_id
     }
@@ -78,7 +78,7 @@ erDiagram
         UUID credential_id FK
         NUMERIC cost_per_call
         cost_unit cost_unit
-        JSONB spec
+        JSONB payload_structure
         INT spec_version
     }
     api_groups {
@@ -88,7 +88,7 @@ erDiagram
         interaction_mode interaction_mode
         routing_strategy routing_strategy
         config_status status
-        JSONB spec
+        JSONB payload_structure
         INT spec_version
     }
     api_group_items {
@@ -97,7 +97,7 @@ erDiagram
         UUID api_id FK
         INT priority
         BOOL enabled
-        JSONB spec "transformers"
+        JSONB payload_structure "transformers"
         INT spec_version
         JSONB prompt_history
     }
@@ -191,7 +191,7 @@ Common columns on config tables (`api_credentials`, `apis`, `api_groups`, `api_g
 | `org_id` | UUID FK | |
 | `name` | TEXT | e.g. "Provider A prod" |
 | `auth_type` | `auth_type` | Picks the spec model and handler |
-| `spec` | JSONB | **Non-secret** settings (token URL, extract paths, inject rules) |
+| `payload_structure` | JSONB | **Non-secret** settings (token URL, extract paths, inject rules) |
 | `encrypted_secrets` | BYTEA | AES-GCM JSON of secrets only |
 | `encryption_key_id` | TEXT | Allows master-key rotation |
 
@@ -223,7 +223,7 @@ Reuse flow: memory → this row → refresh under `pg_advisory_xact_lock(credent
 | `cost_per_call` | NUMERIC(12,6) | |
 | `cost_unit` | `cost_unit` | |
 | `billable_outcomes` | `attempt_outcome[]` | Default `{succeeded}` |
-| `spec` | JSONB | Request template, inputs, response contract, timeout (§5.3) |
+| `payload_structure` | JSONB | Request template, inputs, response contract, timeout (§5.3) |
 | `spec_version` | INT | +1 on every edit |
 
 ### 4.6 `api_groups`
@@ -237,7 +237,7 @@ Reuse flow: memory → this row → refresh under `pg_advisory_xact_lock(credent
 | `routing_strategy` | `routing_strategy` | |
 | `fallback_on` | `attempt_outcome[]` | Outcomes that trigger the next API |
 | `status` | `config_status` | |
-| `spec` | JSONB | Client request/response samples + JSON Schemas |
+| `payload_structure` | JSONB | Client request/response samples + JSON Schemas |
 | `spec_version` | INT | |
 
 ### 4.7 `api_group_items`
@@ -249,7 +249,7 @@ Reuse flow: memory → this row → refresh under `pg_advisory_xact_lock(credent
 | `priority` | INT | 1 = primary |
 | `enabled` | BOOL | |
 | `weight` | INT | For `weighted` routing |
-| `spec` | JSONB | Request/response transformers, overrides |
+| `payload_structure` | JSONB | Request/response transformers, overrides |
 | `spec_version` | INT | Copied to `api_execution_logs` |
 | `prompt_history` | JSONB | Edit trail; not synced to the data plane |
 
@@ -431,7 +431,7 @@ Decrypted `encrypted_secrets` (memory only): `{ "client_id": "…", "client_secr
   "interaction_mode": "stateless", "routing_strategy": "priority_failover",
   "fallback_on": ["timeout", "network_error", "http_5xx", "rate_limited", "circuit_open"],
   "status": "active", "spec_version": 3,
-  "spec": {
+  "payload_structure": {
     "spec_schema": 1,
     "request": {
       "sample": { "aadhaar": "XXXXXXXX1234", "first_name": "Ravi", "last_name": "Kumar", "dob": "21-05-1990" },
@@ -589,6 +589,7 @@ Uses the JSON codec; `kind` selects an executor that treats a 200 response with 
 ### 6.6 Future phases that touch the same tables
 | Phase | Where it goes | Schema change |
 |---|---|---|
+| Pattern-based / regional routing (Phase 2) | `api_groups.spec.routing` (`key_path`, `match_mode`, `fallback_to_default`) + optional `api` override in client payload (`default` / pattern / slug) | add `match_patterns TEXT[] NULL` to `api_group_items` and `routing_key_matched TEXT NULL` to `group_execution_logs` |
 | Payments: webhooks | `apis.spec.webhook` (`path`, `signature` rule, `status_map`) + `execution_status = processing_async` | none (enum value exists) |
 | Payments: idempotency | `group_execution_logs.idempotency_key` (already unique) | none |
 | LLMs: token cost | `cost_unit = per_1k_tokens` + `apis.spec.usage` (`input_tokens`/`output_tokens` paths); log in a `usage` JSONB column on `api_execution_logs` | add one column |
