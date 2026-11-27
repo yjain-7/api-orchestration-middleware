@@ -2,13 +2,17 @@ from __future__ import annotations
 
 from fastapi import Depends, FastAPI
 
-from app.api.admin.orgs import router as org_router
-from app.api.deps import get_current_org
-from app.models.tables import Organization
+from app.controllers.api_controller import router as api_router
+from app.controllers.credential_controller import router as credential_router
+from app.controllers.deps import get_current_org
+from app.controllers.org_controller import router as org_router
+from app.models.organization import Organization
 
 app = FastAPI(title="API Orchestration Middleware")
 
 app.include_router(org_router)
+app.include_router(credential_router)
+app.include_router(api_router)
 
 
 @app.get("/health")

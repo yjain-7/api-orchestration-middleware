@@ -49,14 +49,17 @@ class ApiRequestTemplate(BaseModel):
     method: str
     url: str
     query: dict[str, Any] = Field(default_factory=dict)
-    headers: dict[str, str] = Field(default_factory=dict)
+    headers: dict[str, str | list[str]] = Field(default_factory=dict)
+    cookies: dict[str, str] = Field(default_factory=dict)
+    authentication: dict[str, Any] = Field(default_factory=dict)
+    content_type: str | None = None
     body: Any = None
 
 
 class ApiInputField(BaseModel):
     name: str
-    location: Literal["path", "query", "header", "body"]
-    type: Literal["string", "number", "integer", "boolean", "object", "array"] = "string"
+    location: Literal["path", "query", "header", "cookie", "body"]
+    type: Literal["string", "number", "integer", "boolean", "object", "array", "null"] = "string"
     required: bool = True
     format: str | None = None
     enum: list[Any] | None = None
